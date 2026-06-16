@@ -1,0 +1,21 @@
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Swift Package Manager
+.build/
+.swiftpm/
+Package.resolved
+DerivedData/
+xcuserdata/
+
+# AI tooling (reproducible; not part of the project)
+.agents/
+.claude/skills/
+.ai-factory.json
+
+# Logs / temp
+*.log
+.tmp
