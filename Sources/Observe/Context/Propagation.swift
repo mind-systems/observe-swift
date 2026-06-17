@@ -7,7 +7,7 @@
 ///
 /// If no trace context is active (`getActiveContext()` returns `nil`), this function
 /// is a silent no-op — it never throws, crashes, or writes anything.
-func inject(into carrier: inout some Carrier) {
+func injectInternal(_ carrier: inout some Carrier) {
     guard let ctx = getActiveContext() else { return }
     let flagsHex = String(hex16(UInt64(ctx.traceFlags & 0xff)).suffix(2))
     let value = "00-\(ctx.traceId)-\(ctx.spanId)-\(flagsHex)"
@@ -29,7 +29,7 @@ func inject(into carrier: inout some Carrier) {
 ///
 /// On success the host typically binds the returned context ambiently via
 /// `runWithContext(extracted) { ... }`.
-func extract(from carrier: some Carrier) -> TraceContext? {
+func extractInternal(_ carrier: some Carrier) -> TraceContext? {
     guard let header = carrier.get("traceparent") else { return nil }
     // omittingEmptySubsequences: false is mandatory — default `split` omits empty
     // subsequences, causing "00--<spanId>-01" to collapse to 3 parts and slip

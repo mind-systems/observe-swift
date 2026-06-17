@@ -89,7 +89,7 @@ final class CorrelationTests: XCTestCase {
     /// Outside any scope `withSpan` must mint a valid root context with `traceFlags == 1`,
     /// and after the scope `getActiveContext()` must return `nil`.
     func testRootSpanMintsTrace() async {
-        let ctx = await withSpan { getActiveContext() }
+        let ctx = await withSpanInternal { getActiveContext() }
         XCTAssertNotNil(ctx)
         XCTAssertEqual(ctx?.traceId.count, 32, "Root traceId must be 32 chars")
         XCTAssertEqual(ctx?.spanId.count, 16, "Root spanId must be 16 chars")
@@ -102,11 +102,11 @@ final class CorrelationTests: XCTestCase {
     /// Inner `withSpan` must reuse the outer `traceId` and `traceFlags` but mint a new
     /// `spanId`. After the inner scope the parent context must be visible again.
     func testNestedSpanInheritsTraceForksSpanInheritsFlags() async {
-        await withSpan {
+        await withSpanInternal {
             let outer = getActiveContext()
             XCTAssertNotNil(outer)
 
-            await withSpan {
+            await withSpanInternal {
                 let inner = getActiveContext()
                 XCTAssertNotNil(inner)
                 XCTAssertEqual(
@@ -136,7 +136,7 @@ final class CorrelationTests: XCTestCase {
     /// A `Task.detached` spawned inside `withSpan` must see `nil` — this re-confirms
     /// the `@TaskLocal` carve-out documented on `withSpan` and `runWithContext`.
     func testDetachedTaskInsideSpanSeesNil() async {
-        await withSpan {
+        await withSpanInternal {
             let detachedCtx = await Task.detached { getActiveContext() }.value
             XCTAssertNil(
                 detachedCtx,

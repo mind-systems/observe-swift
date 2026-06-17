@@ -7,7 +7,7 @@
 ///
 /// Core always uses the lowercase key `"traceparent"`. Case-insensitivity of real
 /// HTTP headers is the host adapter's responsibility, not the core SDK's.
-protocol Carrier {
+public protocol Carrier {
     func get(_ key: String) -> String?
     mutating func set(_ key: String, _ value: String)
 }
@@ -16,18 +16,18 @@ protocol Carrier {
 ///
 /// `storage` is read-only from outside so callers can inspect written headers without
 /// mutating them directly — only `set` (called via the `Carrier` protocol) writes.
-struct DictionaryCarrier: Carrier {
-    private(set) var storage: [String: String]
+public struct DictionaryCarrier: Carrier {
+    public private(set) var storage: [String: String]
 
-    init(_ dict: [String: String] = [:]) {
+    public init(_ dict: [String: String] = [:]) {
         storage = dict
     }
 
-    func get(_ key: String) -> String? {
+    public func get(_ key: String) -> String? {
         storage[key]
     }
 
-    mutating func set(_ key: String, _ value: String) {
+    public mutating func set(_ key: String, _ value: String) {
         storage[key] = value
     }
 }

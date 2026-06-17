@@ -14,7 +14,7 @@ final class PropagationTests: XCTestCase {
 
     func testInjectExactFormat() {
         var carrier = DictionaryCarrier()
-        runWithContext(ctx) { inject(into: &carrier) }
+        runWithContext(ctx) { injectInternal(&carrier) }
         XCTAssertEqual(
             carrier.storage["traceparent"],
             "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
@@ -24,7 +24,7 @@ final class PropagationTests: XCTestCase {
     func testInjectFlagsZeroPadsToTwoChars() {
         let c = TraceContext(traceId: ctx.traceId, spanId: ctx.spanId, traceFlags: 0)
         var carrier = DictionaryCarrier()
-        runWithContext(c) { inject(into: &carrier) }
+        runWithContext(c) { injectInternal(&carrier) }
         XCTAssertTrue(carrier.storage["traceparent"]?.hasSuffix("-00") == true,
                       "flags=0 must serialize as '00'")
     }
@@ -32,7 +32,7 @@ final class PropagationTests: XCTestCase {
     func testInjectFlags255() {
         let c = TraceContext(traceId: ctx.traceId, spanId: ctx.spanId, traceFlags: 255)
         var carrier = DictionaryCarrier()
-        runWithContext(c) { inject(into: &carrier) }
+        runWithContext(c) { injectInternal(&carrier) }
         XCTAssertTrue(carrier.storage["traceparent"]?.hasSuffix("-ff") == true,
                       "flags=255 must serialize as 'ff'")
     }
@@ -41,7 +41,7 @@ final class PropagationTests: XCTestCase {
 
     func testInjectIsNoopWithoutContext() {
         var carrier = DictionaryCarrier()
-        inject(into: &carrier)  // called outside any runWithContext scope
+        injectInternal(&carrier)  // called outside any runWithContext scope
         XCTAssertNil(carrier.get("traceparent"),
                      "inject must be a no-op when no context is active")
     }
@@ -50,8 +50,8 @@ final class PropagationTests: XCTestCase {
 
     func testRoundTrip() {
         var carrier = DictionaryCarrier()
-        runWithContext(ctx) { inject(into: &carrier) }
-        let extracted = extract(from: carrier)
+        runWithContext(ctx) { injectInternal(&carrier) }
+        let extracted = extractInternal(carrier)
         XCTAssertEqual(extracted, ctx)
     }
 
@@ -59,8 +59,8 @@ final class PropagationTests: XCTestCase {
 
     func testHostBindingPattern() {
         var carrier = DictionaryCarrier()
-        runWithContext(ctx) { inject(into: &carrier) }
-        let ext = extract(from: carrier)!
+        runWithContext(ctx) { injectInternal(&carrier) }
+        let ext = extractInternal(carrier)!
         runWithContext(ext) {
             XCTAssertEqual(getActiveContext(), ext)
         }
@@ -82,13 +82,13 @@ final class PropagationTests: XCTestCase {
 
         // Inject into the dictionary carrier first.
         var dictCarrier = DictionaryCarrier()
-        runWithContext(ctx) { inject(into: &dictCarrier) }
+        runWithContext(ctx) { injectInternal(&dictCarrier) }
         let header = dictCarrier.storage["traceparent"]!
 
         // Feed the same header value into the reference-type carrier and round-trip.
         let meta = MetadataCarrier()
         meta.set("traceparent", header)
-        let extracted = extract(from: meta)
+        let extracted = extractInternal(meta)
         XCTAssertEqual(extracted, ctx, "same traceparent value must round-trip through MetadataCarrier")
     }
 
@@ -96,7 +96,7 @@ final class PropagationTests: XCTestCase {
 
     func testMissingHeaderYieldsNil() {
         let carrier = DictionaryCarrier()
-        XCTAssertNil(extract(from: carrier))
+        XCTAssertNil(extractInternal(carrier))
     }
 
     func testMalformedHeadersYieldNil() {
@@ -147,7 +147,7 @@ final class PropagationTests: XCTestCase {
 
         for (label, value) in malformed {
             let carrier = DictionaryCarrier(["traceparent": value])
-            let result = extract(from: carrier)
+            let result = extractInternal(carrier)
             XCTAssertNil(result, "Expected nil for case '\(label)': \(value)")
         }
     }

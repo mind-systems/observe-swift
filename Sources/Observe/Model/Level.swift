@@ -1,4 +1,5 @@
-enum Level: String, CaseIterable {
+/// The severity level of a log record.
+public enum Level: String, CaseIterable {
     case trace
     case debug
     case info

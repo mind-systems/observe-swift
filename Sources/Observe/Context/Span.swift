@@ -22,7 +22,7 @@
 ///   - body: The async work to execute within this span's context.
 /// - Returns: The value returned by `body`.
 @discardableResult
-func withSpan<T: Sendable>(
+func withSpanInternal<T: Sendable>(
     _ name: String? = nil,
     _ body: @Sendable () async throws -> T
 ) async rethrows -> T {

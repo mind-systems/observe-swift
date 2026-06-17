@@ -5,8 +5,8 @@
 /// byte represented as an `Int` (bit 0 = sampled).
 ///
 /// Declared `Sendable` explicitly — required for use as a `@TaskLocal` value.
-struct TraceContext: Sendable, Equatable {
-    let traceId: String
-    let spanId: String
-    let traceFlags: Int
+public struct TraceContext: Sendable, Equatable {
+    public let traceId: String
+    public let spanId: String
+    public let traceFlags: Int
 }
