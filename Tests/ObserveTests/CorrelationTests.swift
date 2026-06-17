@@ -144,4 +144,66 @@ final class CorrelationTests: XCTestCase {
             )
         }
     }
+
+    // MARK: - startSpanInternal: root span
+
+    /// Outside any scope `startSpanInternal()` must mint a root span: no `parentSpanId`,
+    /// fresh 32/16-char ids, `traceFlags == 1`.
+    func testStartSpanInternalRoot() {
+        let span = startSpanInternal()
+        XCTAssertEqual(span.traceId.count, 32,  "root traceId must be 32 chars")
+        XCTAssertEqual(span.spanId.count, 16,   "root spanId must be 16 chars")
+        XCTAssertEqual(span.traceFlags, 1,       "root span must have traceFlags == 1")
+        XCTAssertNil(span.parentSpanId,          "root span must have no parentSpanId")
+        XCTAssertNil(getActiveContext(),          "startSpanInternal must not bind ambient context")
+    }
+
+    // MARK: - startSpanInternal: nested inherits trace and forks span
+
+    /// Inside a `withSpanInternal` scope, `startSpanInternal()` must inherit the active
+    /// `traceId`, set `parentSpanId` to the active `spanId`, and mint a fresh `spanId`.
+    func testStartSpanInternalNestedInheritsTrace() async {
+        await withSpanInternal {
+            let outer = getActiveContext()
+            XCTAssertNotNil(outer)
+
+            let inner = startSpanInternal()
+            XCTAssertEqual(inner.traceId, outer?.traceId,
+                           "nested startSpan must inherit the parent traceId")
+            XCTAssertNotEqual(inner.spanId, outer?.spanId,
+                              "nested startSpan must mint a fresh spanId")
+            XCTAssertEqual(inner.parentSpanId, outer?.spanId,
+                           "nested startSpan must set parentSpanId to the outer spanId")
+            XCTAssertEqual(inner.traceFlags, outer?.traceFlags,
+                           "nested startSpan must inherit traceFlags")
+        }
+    }
+
+    // MARK: - Two root startSpanInternal calls produce distinct traceIds
+
+    func testStartSpanInternalTwoRootsDistinctTraceIds() {
+        let a = startSpanInternal()
+        let b = startSpanInternal()
+        XCTAssertNotEqual(a.traceId, b.traceId,
+                          "two root startSpan calls must produce distinct traceIds")
+    }
+
+    // MARK: - withSpanInternal(span:) binds the same context as startSpan
+
+    /// `withSpanInternal(span:)` must make the span's `traceId`/`spanId` visible as the
+    /// active context, so `startSpan` + `withSpan(span:)` is equivalent to `withSpan`.
+    func testWithSpanInternalSpanOverloadBindsContext() async {
+        let span = startSpanInternal()
+        await withSpanInternal(span) {
+            let ctx = getActiveContext()
+            XCTAssertNotNil(ctx)
+            XCTAssertEqual(ctx?.traceId, span.traceId,
+                           "bound context must carry the span's traceId")
+            XCTAssertEqual(ctx?.spanId, span.spanId,
+                           "bound context must carry the span's spanId")
+            XCTAssertEqual(ctx?.traceFlags, span.traceFlags,
+                           "bound context must carry the span's traceFlags")
+        }
+        XCTAssertNil(getActiveContext(), "context must be nil after withSpanInternal(span:) exits")
+    }
 }

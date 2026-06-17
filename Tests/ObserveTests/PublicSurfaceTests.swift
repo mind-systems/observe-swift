@@ -113,4 +113,46 @@ final class PublicSurfaceTests: XCTestCase {
         let result: String = Observe.withContext(ctx) { "sync-bound" }
         XCTAssertEqual(result, "sync-bound")
     }
+
+    // MARK: - startSpan: root span well-formed
+
+    func testStartSpanRootWellFormed() {
+        let span: Span = Observe.startSpan()
+        // Public fields are readable
+        _ = span.traceId
+        _ = span.spanId
+        _ = span.parentSpanId
+        _ = span.traceFlags
+        // Root span called outside any active scope
+        XCTAssertEqual(span.traceId.count, 32,  "traceId must be 32 chars")
+        XCTAssertEqual(span.spanId.count, 16,   "spanId must be 16 chars")
+        XCTAssertEqual(span.traceFlags, 1,       "root span traceFlags must be 1")
+        XCTAssertNil(span.parentSpanId,          "root span must have no parentSpanId")
+    }
+
+    func testStartSpanNameOverloadReachable() {
+        let span: Span = Observe.startSpan("my-operation")
+        XCTAssertEqual(span.traceId.count, 32)
+        XCTAssertEqual(span.spanId.count, 16)
+    }
+
+    // MARK: - startSpan + withSpan(span) round-trip through inject/extract
+
+    func testStartSpanWithSpanRoundTrip() async {
+        let span = Observe.startSpan()
+        var carrier = DictionaryCarrier()
+        await Observe.withSpan(span) {
+            Observe.inject(into: &carrier)
+        }
+        guard let ctx = Observe.extract(from: carrier) else {
+            XCTFail("extract must return a TraceContext after inject inside withSpan(span:)")
+            return
+        }
+        XCTAssertEqual(ctx.traceId, span.traceId,
+                       "extracted traceId must match the span's traceId")
+        XCTAssertEqual(ctx.spanId, span.spanId,
+                       "extracted spanId must match the span's spanId")
+        XCTAssertEqual(ctx.traceFlags, span.traceFlags,
+                       "extracted traceFlags must match the span's traceFlags")
+    }
 }
