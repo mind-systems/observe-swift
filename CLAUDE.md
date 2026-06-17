@@ -47,6 +47,12 @@ The SDK always sets exactly the small fixed set of primary identifying attribute
 
 Consumers add the SDK as a **Swift Package Manager dependency by git URL, pinned to a tag** (e.g. `.exact("0.1.0")`). There is no registry release. Tag releases deliberately; pinned consumers upgrade by bumping the tag.
 
+## Documentation
+
+| Guide | Path | Description |
+|-------|------|-------------|
+| Broker integration | `docs/broker-integration.md` | Wiring the tradeoxy broker's `actor Logger` to OTLP via the SDK's single-line sink adapter |
+
 ## Language
 
 All files — code, docs, config — are written in **English**, regardless of the conversation language.
