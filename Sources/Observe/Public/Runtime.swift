@@ -52,7 +52,7 @@ public extension Observe {
                 service: options.service
             ).resource()
             let exporter = options.exporter
-                ?? URLSessionExporter(endpoint: options.endpoint)
+                ?? URLSessionExporter(endpoint: options.endpoint, headers: options.headers)
             let batcher = Batcher(
                 exporter: exporter,
                 resource: resource,

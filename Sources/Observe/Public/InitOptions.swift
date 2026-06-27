@@ -15,6 +15,9 @@ public struct InitOptions: Sendable {
     public var exporter: Exporter?
     /// Batcher tuning — if `nil`, `BatcherConfig()` defaults are used.
     public var batch: BatcherConfig?
+    /// Custom HTTP headers applied by the built-in `URLSessionExporter`, e.g. `Authorization`.
+    /// Ignored when a custom `exporter` is supplied — host-injected exporters handle their own auth.
+    public var headers: [String: String]
     /// Called on non-fatal SDK errors (e.g. duplicate init, reserved attribute key).
     public var onError: (@Sendable (Error) -> Void)?
 
@@ -24,6 +27,7 @@ public struct InitOptions: Sendable {
         endpoint: URL,
         exporter: Exporter? = nil,
         batch: BatcherConfig? = nil,
+        headers: [String: String] = [:],
         onError: (@Sendable (Error) -> Void)? = nil
     ) {
         self.project = project
@@ -31,6 +35,7 @@ public struct InitOptions: Sendable {
         self.endpoint = endpoint
         self.exporter = exporter
         self.batch = batch
+        self.headers = headers
         self.onError = onError
     }
 }

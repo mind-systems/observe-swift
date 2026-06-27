@@ -7,16 +7,22 @@ import Foundation
 /// handled upstream by the batcher.
 public struct URLSessionExporter: Exporter {
     private let endpoint: URL
+    private let headers: [String: String]
     private let session: URLSession
 
-    public init(endpoint: URL, session: URLSession = .shared) {
+    public init(endpoint: URL, headers: [String: String] = [:], session: URLSession = .shared) {
         self.endpoint = endpoint
+        self.headers = headers
         self.session = session
     }
 
     public func export(_ body: Data) async {
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
+        for (key, value) in headers {
+            request.setValue(value, forHTTPHeaderField: key)
+        }
+        // Content-Type is set last so custom headers can never override it.
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = body
         // Short timeout so an unreachable endpoint degrades promptly rather than
