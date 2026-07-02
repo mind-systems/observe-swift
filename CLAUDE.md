@@ -12,7 +12,7 @@ The SDK is an integration surface, not an application. A host wires it in at a s
 
 The SDK's only knowledge of the outside world is **one OTLP endpoint URL**, supplied by configuration. It posts OTLP log records over HTTP to that URL. It never encodes anything backend-specific — no storage engine, no query language, no vendor API. The backend behind the endpoint is swappable without touching this SDK.
 
-This contract is shared verbatim across all platform targets in the family. Changing the public API, the resource attributes, or the wire format here means changing it everywhere — treat those three as frozen and cross-platform.
+This contract is shared verbatim across all platform targets in the family. Changing the public API, the resource attributes, or the wire format here means changing it everywhere — treat those three as frozen and cross-platform. The frozen contract itself lives in the **`observe-contract`** repo (spec text + golden fixtures), pinned as a dev-time dependency by git tag; the serializer is verified field-for-field against its `golden-record.json`.
 
 ## Public API
 
