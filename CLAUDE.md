@@ -1,7 +1,3 @@
-# CLAUDE.md
-
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
 ## What this is
 
 A thin, generic **Swift logging SDK that speaks OpenTelemetry OTLP/HTTP**. It is one target in a multi-platform SDK family; every target exposes the same minimal API and emits the same OTLP shape, so a backend sees a uniform stream regardless of which platform produced it.
