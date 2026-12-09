@@ -11,13 +11,21 @@ public struct BatcherConfig: Sendable {
     /// How often the timer fires a flush regardless of queue size (timed-flush interval).
     public var interval: Duration
 
+    /// Upper bound on how long `shutdown()` waits for the final drain (default 3 seconds).
+    /// When the deadline passes first, the in-flight export is cancelled and the records
+    /// still buffered are discarded, so an unreachable backend cannot hold up the host's
+    /// shutdown.
+    public var shutdownTimeout: Duration
+
     public init(
         maxBatch: Int = 100,
         maxQueue: Int = 2048,
-        interval: Duration = .seconds(5)
+        interval: Duration = .seconds(5),
+        shutdownTimeout: Duration = .seconds(3)
     ) {
         self.maxBatch = maxBatch
         self.maxQueue = maxQueue
         self.interval = interval
+        self.shutdownTimeout = shutdownTimeout
     }
 }

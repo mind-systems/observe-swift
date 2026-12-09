@@ -212,7 +212,8 @@ final class BatcherTests: XCTestCase {
 
     // MARK: Shutdown drains the in-flight export (DoD scenario)
 
-    /// `shutdown()` must wait for an already-started export to complete before returning.
+    /// `shutdown()` waits for an already-started export that completes within
+    /// `shutdownTimeout` before returning.
     ///
     /// Sequence: arm the gate → enqueue a record (triggers size flush with maxBatch:1) →
     /// wait until the drain has entered `export()` and is suspended → call `shutdown()` in
@@ -236,11 +237,12 @@ final class BatcherTests: XCTestCase {
         let countMidFlight = await spy.count
         XCTAssertEqual(countMidFlight, 0, "Export is in-flight; body must not be in spy yet")
 
-        // Start shutdown concurrently — it must block on the in-flight export.
+        // Start shutdown concurrently — it waits on the in-flight export, within
+        // `shutdownTimeout`.
         let shutdownTask = Task { await batcher.shutdown() }
 
         // Release the gate: the export completes, runDrain exits, exportTask → nil,
-        // then shutdown's `await exportTask?.value` unblocks.
+        // then the deadline-bounded wait in `shutdown()` resolves on the drain-finished side.
         await spy.releaseGate()
 
         await shutdownTask.value

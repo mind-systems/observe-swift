@@ -51,7 +51,11 @@ public extension Observe {
         await ObserveState.shared.current?.batcher.flush()
     }
 
-    /// Drains, shuts down the batcher, and resets the SDK to its pre-init state.
+    /// Drains buffered records to the exporter within `BatcherConfig.shutdownTimeout`
+    /// (set through `InitOptions.batch`) and returns as soon as the drain completes.
+    /// If the deadline passes first, it cancels the in-flight export and abandons the
+    /// remaining records, so an unreachable backend never holds up the host's shutdown.
+    /// It then resets the SDK to its pre-init state.
     ///
     /// Safe to call multiple times. After `shutdown`, `Observe.start` may be called
     /// again to re-initialize (useful in test teardowns).

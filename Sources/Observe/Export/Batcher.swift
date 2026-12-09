@@ -12,10 +12,11 @@ import Foundation
 /// the same records.
 ///
 /// A single `exportTask` serializes drain loops: `scheduleDrain()` only starts a new
-/// task when `exportTask == nil`; the loop exits only after the buffer is empty and
-/// nils `exportTask` in the same synchronous (await-free) region. This eliminates the
-/// lost-wakeup window — a record enqueued before that region keeps the loop going, one
-/// enqueued after starts a fresh task.
+/// task when `exportTask == nil`; the loop exits when the buffer is empty **or** its task
+/// is cancelled, and nils `exportTask` in the same synchronous (await-free) region on
+/// either path. This eliminates the lost-wakeup window — a record enqueued before that
+/// region keeps the loop going, one enqueued after starts a fresh task. A cancelled exit
+/// happens only during `shutdown()`, after which `append` accepts no records.
 ///
 /// ## Timer lifetime
 ///
@@ -73,14 +74,40 @@ actor Batcher {
         await exportTask?.value
     }
 
-    /// Stops accepting new records, cancels the timer, drains the remaining buffer, and
-    /// awaits the final export. Safe to call more than once.
+    /// Stops accepting new records, cancels the timer, and drains the buffer. Returns when
+    /// the drain completes or when `config.shutdownTimeout` elapses, whichever comes
+    /// first. At the deadline it cancels the in-flight export and discards the remaining
+    /// records. Safe to call more than once.
     func shutdown() async {
         isShutdown = true
         timerTask?.cancel()
         timerTask = nil
         scheduleDrain()
-        await exportTask?.value
+        guard let task = exportTask else { return }
+
+        // Race "drain finished" against "deadline" without awaiting the export task
+        // inside a structured group: a host exporter may ignore cancellation, and the
+        // wait must still end at the deadline.
+        let timeout = config.shutdownTimeout
+        let race = ShutdownRace()
+        let finished: Bool = await withCheckedContinuation { continuation in
+            race.install(continuation)
+            Task {
+                await task.value
+                race.finish(true)
+            }
+            let sleeper = Task {
+                try? await Task.sleep(for: timeout)
+                race.finish(false)
+            }
+            race.setSleeper(sleeper)
+        }
+        race.cancelSleeper()
+
+        if !finished {
+            task.cancel()
+            buffer.removeAll()
+        }
     }
 
     // MARK: - Internal test seams
@@ -116,7 +143,7 @@ actor Batcher {
     }
 
     private func runDrain() async {
-        while !buffer.isEmpty {
+        while !buffer.isEmpty && !Task.isCancelled {
             let batch = Array(buffer.prefix(config.maxBatch))
             buffer.removeFirst(batch.count)
             if let body = encode(batch) {
@@ -146,5 +173,54 @@ actor Batcher {
             if Task.isCancelled { break }
             scheduleDrain()
         }
+    }
+}
+
+/// One-shot rendezvous between a finished drain and the shutdown deadline: the first
+/// `finish` wins and resumes the installed continuation exactly once; later calls are
+/// ignored. A `finish` that arrives before the continuation is installed is stored and
+/// delivered at install time.
+///
+/// `@unchecked Sendable` is safe: all mutable state is guarded by `lock`, and the
+/// continuation is resumed outside the locked region.
+private final class ShutdownRace: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Bool, Never>?
+    private var result: Bool?
+    private var sleeper: Task<Void, Never>?
+
+    func install(_ continuation: CheckedContinuation<Bool, Never>) {
+        let ready: Bool? = lock.withLock {
+            if let result { return result }
+            self.continuation = continuation
+            return nil
+        }
+        if let ready { continuation.resume(returning: ready) }
+    }
+
+    func finish(_ value: Bool) {
+        let toResume: CheckedContinuation<Bool, Never>? = lock.withLock {
+            guard result == nil else { return nil }
+            result = value
+            let pending = continuation
+            continuation = nil
+            return pending
+        }
+        toResume?.resume(returning: value)
+    }
+
+    /// Stores the deadline timer so it can be cancelled once the race is decided; if the
+    /// race is already decided the timer is cancelled at once.
+    func setSleeper(_ task: Task<Void, Never>) {
+        let decided: Bool = lock.withLock {
+            sleeper = task
+            return result != nil
+        }
+        if decided { task.cancel() }
+    }
+
+    func cancelSleeper() {
+        let task = lock.withLock { sleeper }
+        task?.cancel()
     }
 }

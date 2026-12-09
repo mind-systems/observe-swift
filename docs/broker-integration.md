@@ -46,7 +46,7 @@ The broker's logger carries no severity level, so every record maps to `.info` �
 
 ## Flush on shutdown
 
-The SDK maintains an in-flight buffer. Without an explicit drain, records already buffered after the last timed flush are lost when the process exits. Note that records enqueued in the same instant as shutdown may not yet have been appended when the drain runs — this is not a real-world concern during a graceful shutdown (which runs after the last request completes), but the guarantee covers records already in the buffer, not in-flight hand-offs.
+The SDK maintains an in-flight buffer. Without an explicit drain, records already buffered after the last timed flush are lost when the process exits. Note that records enqueued in the same instant as shutdown may not yet have been appended when the drain runs — this is not a real-world concern during a graceful shutdown (which runs after the last request completes), but the guarantee covers records already in the buffer that drain within `shutdownTimeout`, not in-flight hand-offs.
 
 The snippet below is a Vapor `LifecycleHandler` that calls `Observe.shutdown()` during graceful shutdown. It is **broker-side code** — it depends on Vapor and is not part of the zero-dependency SDK; copy it into the broker repo:
 
@@ -65,7 +65,7 @@ struct LoggerShutdownHandler: LifecycleHandler {
 }
 ```
 
-Which hook Vapor invokes depends on the shutdown path the broker uses: `shutdownAsync` fires when the app exits through an async entrypoint (e.g. `try await app.execute()`); the sync `shutdown` fires when it exits through `app.shutdown()`. Vapor's default implementation of `shutdownAsync` delegates to the sync `shutdown`, but the reverse is not true — a `shutdownAsync`-only handler gets no flush on the synchronous path. Implementing both covers either path. The `DispatchSemaphore` bridge in `shutdown` is safe here because Vapor invokes it from a non-cooperative thread.
+Which hook Vapor invokes depends on the shutdown path the broker uses: `shutdownAsync` fires when the app exits through an async entrypoint (e.g. `try await app.execute()`); the sync `shutdown` fires when it exits through `app.shutdown()`. Vapor's default implementation of `shutdownAsync` delegates to the sync `shutdown`, but the reverse is not true — a `shutdownAsync`-only handler gets no flush on the synchronous path. Implementing both covers either path. The `DispatchSemaphore` bridge in `shutdown` is safe here because Vapor invokes it from a non-cooperative thread. The sync `shutdown` hook therefore blocks Vapor's shutdown for at most `shutdownTimeout` plus scheduling latency.
 
 Register the handler during application setup, after `Observe.start`:
 
@@ -73,4 +73,4 @@ Register the handler during application setup, after `Observe.start`:
 app.lifecycle.use(LoggerShutdownHandler())
 ```
 
-`Observe.shutdown()` drains already-buffered records, awaits the final export, and resets the SDK to its pre-init state. The ordering requirement is: `Observe.start` runs at bootstrap before any logging, and `LoggerShutdownHandler` is registered so `Observe.shutdown` executes during Vapor's graceful shutdown — after the last request handler completes and before the process exits.
+`Observe.shutdown()` drains already-buffered records within `shutdownTimeout` (configurable through `BatcherConfig` on `InitOptions.batch`) and returns as soon as a healthy drain completes; at the deadline it cancels the in-flight export and abandons the rest. It then resets the SDK to its pre-init state. The ordering requirement is: `Observe.start` runs at bootstrap before any logging, and `LoggerShutdownHandler` is registered so `Observe.shutdown` executes during Vapor's graceful shutdown — after the last request handler completes and before the process exits.
