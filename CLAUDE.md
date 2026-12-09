@@ -41,7 +41,7 @@ The SDK always sets exactly the small fixed set of primary identifying attribute
 
 ## Distribution
 
-Consumers add the SDK as a **Swift Package Manager dependency by git URL, pinned to a tag** (e.g. `.exact("0.1.0")`). There is no registry release. Tag releases deliberately; pinned consumers upgrade by bumping the tag.
+Consumers add the SDK as a **Swift Package Manager dependency by git URL, pinned to a tag** (e.g. `.exact("0.2.1")`). There is no registry release. Tag releases deliberately; pinned consumers upgrade by bumping the tag.
 
 ## Documentation
 

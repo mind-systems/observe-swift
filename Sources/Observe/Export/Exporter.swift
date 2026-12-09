@@ -13,18 +13,10 @@ import Foundation
 /// ## Host injection
 ///
 /// This protocol is the swap point for host-supplied transports. The default
-/// `URLSessionExporter` is suitable for Apple platforms; on Linux/Vapor the host
-/// injects an `AsyncHTTPClient`-backed exporter through this protocol — no change
-/// to core is required.
-///
-/// ### Linux / Vapor watch-point
-///
-/// swift-corelibs-foundation's async `URLSession.data(for:)` API landed late and
-/// was historically unreliable on older Linux toolchains. Verify `URLSessionExporter`
-/// on the broker's pinned Swift version before relying on it there.  The mitigation
-/// is exactly this protocol: on Linux the host injects an `AsyncHTTPClient`-backed
-/// exporter — `AsyncHTTPClient` is **never** a core dependency (it lives entirely in
-/// the host-supplied exporter, not here).
+/// `URLSessionExporter` works on every platform, Linux included from Swift 6.0
+/// (via FoundationNetworking). A host on an older Linux toolchain, or one that wants
+/// a NIO-native transport, injects its own exporter through this protocol — no change
+/// to core is required, and `AsyncHTTPClient` is **never** a core dependency.
 public protocol Exporter: Sendable {
     /// Deliver `body` (a JSON-encoded OTLP `ExportLogsServiceRequest`) to the backend.
     ///

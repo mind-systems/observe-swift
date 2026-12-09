@@ -10,15 +10,17 @@ Call `Observe.start` once, before any logging flows — typically in the applica
 Observe.start(InitOptions(
     project: "tradeoxy",
     service: "broker",
-    endpoint: URL(string: "http://localhost:3100/otlp/v1/logs")!
+    endpoint: URL(string: "http://localhost:4318/v1/logs")!,
+    headers: ["Authorization": "Bearer <write token>"]
 ))
 ```
 
 The fields that matter for the broker:
 
 - `project` and `service` become the `project` and `service.name` resource attributes stamped on every record. These are two of the three index labels (`project`, `service_name`, `level`); keep them stable across restarts.
-- `endpoint` is the Loki OTLP ingest URL. On macOS the backend runs at `http://localhost:3100`; substitute the network address in other environments.
-- `exporter` is optional. Omit it on macOS — the SDK uses `URLSessionExporter` by default. On Linux / Vapor, inject an `AsyncHTTPClient`-backed exporter when `URLSession` is unavailable.
+- `endpoint` is the write proxy's OTLP logs URL, `http://localhost:4318/v1/logs` locally; the proxy forwards to the backend.
+- `headers` carries `Authorization: Bearer <write token>` on every write. The token is the proxy's own write token, minted per service and environment, and lives only in the host's own gitignored environment file — never in committed text. Endpoint and token are wired as one unit; see [Auth alongside the endpoint](../../docs/log-destinations.md#auth-alongside-the-endpoint).
+- `exporter` is optional. Omit it on macOS and on Linux with Swift 6.0 or newer — the SDK uses `URLSessionExporter` by default, through `FoundationNetworking` on Linux. On an older Linux toolchain, inject your own `Exporter` through `InitOptions.exporter`; an `AsyncHTTPClient`-backed one is an option for a host that wants a NIO-native transport.
 - `onError` is an optional callback for non-fatal SDK events (duplicate init, reserved attribute key). Wire it to the broker's existing logger for visibility; omit to degrade silently.
 
 A second call to `Observe.start` is a no-op — `onError` is notified with `alreadyInitialized` and the running SDK is unaffected.
