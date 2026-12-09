@@ -1,0 +1,10 @@
+I added the conditional `FoundationNetworking` import to `Sources/Observe/Export/URLSessionExporter.swift`. The macOS build passes. I couldn't check the Linux build because Docker isn't installed, and one live smoke test fails on macOS.
+
+- **Import:** the three `#if canImport(FoundationNetworking)` lines sit directly after `import Foundation`. Nothing else in the file changed.
+- **Other files:** I re-ran the content search over `Sources/Observe`. `URLSessionExporter.swift` is the only file that names `URLSession`, `URLRequest`, `HTTPURLResponse` or `URLResponse`, so no other file needed the import.
+- **`Exporter` doc comment:** I checked the `## Host injection` paragraph against the spec and left it as it was. It already says `URLSessionExporter` is the default on every platform, Linux included from Swift 6.0. It also says an older Linux toolchain or a NIO-native host injects its own exporter, and that `AsyncHTTPClient` is never a core dependency.
+- **macOS `swift build`:** it passes.
+- **macOS `swift test`:** 82 of 83 tests pass. The failure is `LiveSmokeTests.testLiveSmokeToLoki`, which reports "Live smoke record not found in Loki after 15 s". It fails the same way with my change stashed, so my change doesn't cause it. Loki on this machine is evidently reachable but doesn't return the record, so the test fails instead of skipping.
+- **Linux build:** `docker` was not found, so the `swift:6.0-jammy` build of the `Observe` product was not run locally. I added no Docker or CI configuration.
+
+DEVIATION: plan said the live smoke test may `XCTSkip` when Loki is down, so `swift test` would pass / the run showed it fails with "record not found" (Loki appears reachable but the record is missing) and fails identically without my change / left the test alone since it is out of scope.
